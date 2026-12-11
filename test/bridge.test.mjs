@@ -298,3 +298,31 @@ test("heartbeat: a relay drops a frozen hub, keeps retrying, and rejoins when it
   assert.ok(await until(() => relay.stderr().match(/relaying through it/g)?.length >= 2), "relay must rejoin once the hub answers again");
   hub.stop(); relay.stop();
 });
+test("long page text comes back in windows that chain by offset; tools carry read/act hints", { timeout: 30000 }, async () => {
+  const port = nextPort++, b = startBridge(port);
+  await b.ready; await new Promise((r) => setTimeout(r, 500));
+  const ws = await dial(port);
+  const body = "x".repeat(100000);
+  ws.on("message", (d) => {
+    const m = JSON.parse(d);
+    if (m.method === "tabs_context") ws.send(JSON.stringify({ id: m.id, result: [{ tabId: 7, windowId: 1, url: "https://x.test/", title: "x", active: true }] }));
+    if (m.method === "get_page_text") ws.send(JSON.stringify({ id: m.id, result: { title: "t", url: "https://x.test/", text: body } }));
+  });
+  const first = await b.call("get_page_text", { tabId: 7 });
+  assert.ok(!first.error, first.text);
+  const total = JSON.stringify({ title: "t", url: "https://x.test/", text: body }, null, 1).length;
+  assert.match(first.text, new RegExp(`\\[chars 0-40000 of ${total}; call again with offset=40000 for more\\]$`));
+  const last = await b.call("get_page_text", { tabId: 7, offset: 80000 });
+  assert.match(last.text, new RegExp(`\\[chars 80000-${total} of ${total}; end\\]$`));
+  const tools = (await new Promise((res) => {
+    let buf = "";
+    const on = (d) => { buf += d; const l = buf.split("\n").find((x) => x.includes('"id":999')); if (l) { b.p.stdout.off("data", on); res(JSON.parse(l).result.tools); } };
+    b.p.stdout.on("data", on);
+    b.p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 999, method: "tools/list" }) + "\n");
+  }));
+  const hint = Object.fromEntries(tools.map((t) => [t.name, t.annotations?.readOnlyHint]));
+  assert.equal(hint.read_page, true);
+  assert.equal(hint.javascript, false);
+  assert.equal(tools.find((t) => t.name === "tab").annotations.destructiveHint, true);
+  ws.close(); b.stop();
+});

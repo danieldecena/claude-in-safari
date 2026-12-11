@@ -255,15 +255,27 @@ if (process.argv.includes("--spike")) {
   };
   const text = (v) => ({ content: [{ type: "text", text: JSON.stringify(v, null, 1) }] });
   const text_ = (s) => ({ content: [{ type: "text", text: s }] });
+  // Hints for the client: which tools only look at a page and which can change it.
+  const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+  const ACT = { readOnlyHint: false, destructiveHint: true, openWorldHint: true };
+  // A long article or a chatty console can return megabytes; hand it back in windows instead.
+  const page = { offset: z.number().int().min(0).optional().describe("Start at this character; use the offset a truncated reply names"), maxChars: z.number().int().min(1000).max(200000).optional().describe("Characters to return, default 40000") };
+  const windowed = (s, { offset = 0, maxChars = 40000 }) => {
+    if (offset === 0 && s.length <= maxChars) return s;
+    const end = Math.min(offset + maxChars, s.length);
+    return `${s.slice(offset, end)}\n[chars ${offset}-${end} of ${s.length}${end < s.length ? `; call again with offset=${end} for more` : "; end"}]`;
+  };
   server.registerTool(
     "tabs_context",
-    { description: "List open Safari tabs, grouped by extension context (one per Safari profile). A context with no tabs is listed with an empty tabs array; one that failed to answer carries an error.", inputSchema: z.object({}) },
+    { title: "List Safari tabs", description: "List open Safari tabs, grouped by extension context (one per Safari profile). A context with no tabs is listed with an empty tabs array; one that failed to answer carries an error.", inputSchema: z.object({}), annotations: { ...READ, openWorldHint: false } },
     async () => text((await contexts(true)).map(({ sock, ...c }) => c)),
   );
   tool(
     "navigate",
     {
+      title: "Open URL",
       description: "Open a URL in a new background tab, or load it into an existing tab when tabId is given.",
+      annotations: { ...ACT, destructiveHint: false },
       inputSchema: z.object({
         url: z.string().describe("http:// or https:// URL"),
         tabId: z.number().optional().describe("Existing tab to navigate; omit to open a new background tab"),
@@ -291,25 +303,27 @@ if (process.argv.includes("--spike")) {
   const tabId = z.number().int().describe("Tab id from tabs_context");
   tool(
     "get_page_text",
-    { description: "Text content of a tab (article or main element if present, else body), plus a frames list with the text of any iframes.", inputSchema: z.object({ tabId }) },
-    async (p) => text(await onTab("get_page_text", p)),
+    { title: "Read page text", description: "Text content of a tab (article or main element if present, else body), plus a frames list with the text of any iframes. Long pages come back in 40000-character windows; the reply names the offset for the next one.", inputSchema: z.object({ tabId, ...page }), annotations: READ },
+    async ({ offset, maxChars, ...p }) => text_(windowed(JSON.stringify(await onTab("get_page_text", p), null, 1), { offset, maxChars })),
   );
   tool(
     "read_page",
     {
+      title: "Read page structure",
       description: "Accessibility-style tree of a tab with ref_N ids for elements.",
+      annotations: READ,
       inputSchema: z.object({ tabId, filter: z.enum(["all", "interactive"]).optional().describe("interactive limits to links, buttons and fields") }),
     },
     async (p) => ({ content: [{ type: "text", text: await onTab("read_page", p) }] }),
   );
   tool(
     "find",
-    { description: "Find visible elements in a tab (and its iframes) whose role, name or href contains the query; returns up to 20 with refs. Iframe hits carry f<frameId>: refs that computer accepts.", inputSchema: z.object({ tabId, query: z.string() }) },
+    { title: "Find elements", description: "Find visible elements in a tab (and its iframes) whose role, name or href contains the query; returns up to 20 with refs. Iframe hits carry f<frameId>: refs that computer accepts.", inputSchema: z.object({ tabId, query: z.string() }), annotations: READ },
     async (p) => ({ content: [{ type: "text", text: (await onTab("find", p)).join("\n") || "no matches" }] }),
   );
   server.registerTool(
     "screenshot",
-    { description: "Screenshot the visible area of a tab as PNG (briefly activates the tab if it is in the background).", inputSchema: z.object({ tabId }) },
+    { title: "Screenshot tab", description: "Screenshot the visible area of a tab as PNG (briefly activates the tab if it is in the background).", inputSchema: z.object({ tabId }), annotations: READ },
     async (p) => {
       const { dataUrl } = await onTab("screenshot", p);
       const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
@@ -320,7 +334,9 @@ if (process.argv.includes("--spike")) {
   tool(
     "computer",
     {
+      title: "Click, type, key, scroll",
       description: "Interact with a tab: click an element, type into a field, press a key, or scroll. Element refs come from read_page or find.",
+      annotations: ACT,
       inputSchema: z.object({
         tabId,
         action: z.enum(["click", "type", "key", "scroll", "set"]),
@@ -337,6 +353,8 @@ if (process.argv.includes("--spike")) {
   tool(
     "javascript",
     {
+      title: "Run JavaScript",
+      annotations: ACT,
       description: "Run JavaScript in a tab. Sync code returns its last expression. Code that uses await runs as an async function: use `return` for the result (12s limit). Content-script world: full DOM access, not the page's own JS variables.",
       inputSchema: z.object({ tabId, code: z.string().describe("JavaScript source; the value of the last expression is returned, or the `return` value when the code uses await"), frameId: z.number().int().optional().describe("run in this iframe: the N from a [frame fN] header of read_page, e.g. 236223201282 (Safari frame ids are large; pass them whole); default is the top frame") }),
     },
@@ -345,14 +363,18 @@ if (process.argv.includes("--spike")) {
   server.registerTool(
     "read_console",
     {
-      description: "Console output and page errors captured in a tab since load (up to 500 entries). Pages with a strict CSP only capture errors, not console.* calls.",
-      inputSchema: z.object({ tabId, clear: z.boolean().optional().describe("Empty the buffer after reading") }),
+      title: "Read console",
+      description: "Console output and page errors captured in a tab since load (up to 500 entries, oldest first). Pages with a strict CSP only capture errors, not console.* calls. Long output comes back in windows; the reply names the next offset.",
+      inputSchema: z.object({ tabId, clear: z.boolean().optional().describe("Empty the buffer after reading"), ...page }),
+      annotations: READ,
     },
-    async (p) => ({ content: [{ type: "text", text: (await onTab("read_console", p)).join("\n") || "console buffer empty" }] }),
+    async ({ offset, maxChars, ...p }) => text_(windowed((await onTab("read_console", p)).join("\n"), { offset, maxChars }) || "console buffer empty"),
   );
   server.registerTool(
     "read_network",
     {
+      title: "Read network log",
+      annotations: READ,
       description: "Resources a tab loaded (scripts, images, fetch/XHR) as initiator, status, duration, size and url. Timing entries only: no request method, headers or bodies, and the status is '?' where Safari does not report it. Buffer is roughly the last 250 entries.",
       inputSchema: z.object({ tabId, clear: z.boolean().optional().describe("Empty the buffer after reading") }),
     },
@@ -361,14 +383,16 @@ if (process.argv.includes("--spike")) {
   tool(
     "tab",
     {
+      title: "Close, reload, back, forward",
       description: "Close, reload, or move back/forward in a tab's history.",
+      annotations: ACT,
       inputSchema: z.object({ tabId, action: z.enum(["close", "reload", "back", "forward"]) }),
     },
     async (p) => text(await onTab("tab", p)),
   );
   server.registerTool(
     "ping",
-    { description: "Check that the Safari extension is connected.", inputSchema: z.object({}) },
+    { title: "Check connection", description: "Check that the Safari extension is connected.", inputSchema: z.object({}), annotations: { ...READ, openWorldHint: false } },
     async () => {
       await settled();
       const rows = await Promise.all([...socks].map(async ([origin, sock]) => ({
@@ -383,6 +407,8 @@ if (process.argv.includes("--spike")) {
   server.registerTool(
     "batch",
     {
+      title: "Run steps in one call",
+      annotations: ACT,
       description: "Run up to 30 tool steps on one tab in order, in one call. Each step is {tool, args}; tabId is inherited. tool: computer, javascript, find, get_page_text, read_page, navigate, tab, or wait ({ms}, max 5000). Stops at the first failing step unless stopOnError is false. Screenshots are not allowed in a batch.",
       inputSchema: z.object({
         tabId,
