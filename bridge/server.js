@@ -314,8 +314,13 @@ if (process.argv.includes("--spike")) {
   const tabId = z.number().int().describe("Tab id from tabs_context");
   tool(
     "get_page_text",
-    { title: "Read page text", description: "Text content of a tab (article or main element if present, else body), plus a frames list with the text of any iframes. Long pages come back in 40000-character windows; the reply names the offset for the next one.", inputSchema: z.object({ tabId, ...page }), annotations: READ },
-    async ({ offset, maxChars, ...p }) => text_(windowed(JSON.stringify(await onTab("get_page_text", p), null, 1), { offset, maxChars })),
+    { title: "Read page text", description: "Text content of a tab (article or main element if present, else body) as plain text, with the text of any iframes appended under [frame fN url] headers. The first window starts with the title and url. Long pages come back in 40000-character windows counted in real characters; the reply names the offset for the next one.", inputSchema: z.object({ tabId, ...page }), annotations: READ },
+    async ({ offset, maxChars, ...p }) => {
+      const r = await onTab("get_page_text", p);
+      // Windowing the text itself (not its JSON) keeps offsets in real characters.
+      const doc = [r.text ?? "", ...(r.frames ?? []).map((f) => `[frame f${f.frameId} ${f.url}]\n${f.text}`)].join("\n\n");
+      return text_(`${offset ? "" : `title: ${r.title}\nurl: ${r.url}\n\n`}${windowed(doc, { offset, maxChars })}`);
+    },
   );
   tool(
     "read_page",

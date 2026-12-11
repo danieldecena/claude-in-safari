@@ -306,14 +306,17 @@ test("long page text comes back in windows that chain by offset; tools carry rea
   ws.on("message", (d) => {
     const m = JSON.parse(d);
     if (m.method === "tabs_context") ws.send(JSON.stringify({ id: m.id, result: [{ tabId: 7, windowId: 1, url: "https://x.test/", title: "x", active: true }] }));
-    if (m.method === "get_page_text") ws.send(JSON.stringify({ id: m.id, result: { title: "t", url: "https://x.test/", text: body } }));
+    if (m.method === "get_page_text") ws.send(JSON.stringify({ id: m.id, result: { title: "t", url: "https://x.test/", text: body, frames: [{ frameId: 5, url: "https://f.test/", text: "inner" }] } }));
   });
   const first = await b.call("get_page_text", { tabId: 7 });
   assert.ok(!first.error, first.text);
-  const total = JSON.stringify({ title: "t", url: "https://x.test/", text: body }, null, 1).length;
+  const total = body.length + "\n\n[frame f5 https://f.test/]\ninner".length;
+  assert.ok(first.text.startsWith("title: t\nurl: https://x.test/\n\nxxxx"), "the first window carries the title and url");
   assert.match(first.text, new RegExp(`\\[chars 0-40000 of ${total}; call again with offset=40000 for more\\]$`));
   const last = await b.call("get_page_text", { tabId: 7, offset: 80000 });
   assert.match(last.text, new RegExp(`\\[chars 80000-${total} of ${total}; end\\]$`));
+  assert.ok(!last.text.startsWith("title:"), "later windows carry no header");
+  assert.match(last.text, /\[frame f5 https:\/\/f\.test\/\]\ninner\n\[chars/, "iframe text is appended in real characters");
   const past = await b.call("get_page_text", { tabId: 7, offset: total + 500 });
   assert.equal(past.text, `[offset ${total + 500} is past the end; ${total} chars in all]`);
   const tools = (await new Promise((res) => {
