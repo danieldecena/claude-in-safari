@@ -1,16 +1,5 @@
 ## Tasks
 - [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
-- [x] Check a real connection survives the 20s ping heartbeat -- see log
-- [x] Window page text by the text field, not the JSON -- see log
-- [x] Fix review findings 4-8 (tab race, timeout, Enter, set, caps) -- 2b67c50
-- [x] Daniel: reopen the popup right after a command to explain Recent -- see log
-- [x] Daniel: run /mcp reconnect claude-in-safari to load the page-text change
-- [x] Live-check plain-text get_page_text paging after the reconnect -- see log
-- [x] Review the extension code (background, content, popup) -- a2f7439
-- [x] Write 10 read-only evaluation questions for the tools -- ac75ddf
-- [x] Daniel: allow Claude in Safari on all websites (Safari and STP)
-- [x] Live-check content.js v13: forged labels, hidden pin/password, one click -- seen 2026-12-11
-- [x] Daniel: open the toolbar popup and send a screenshot -- seen 2026-12-11
 
 ## Completed
 ### 2026-12-11 — cleared from Active
@@ -26,6 +15,17 @@
 - [x] Toolbar popup dashboard (sessions, uptime, recent commands, versions); screenshot check pending
 - [x] [you] Reinstall the app, then restart the bridge (new token)
 - [x] Confirm the built appex bundles token-js (Xcode wiring) — 1830c7e
+- [x] Check a real connection survives the 20s ping heartbeat -- see log
+- [x] Window page text by the text field, not the JSON -- see log
+- [x] Fix review findings 4-8 (tab race, timeout, Enter, set, caps) -- 2b67c50
+- [x] Daniel: reopen the popup right after a command to explain Recent -- see log
+- [x] Daniel: run /mcp reconnect claude-in-safari to load the page-text change
+- [x] Live-check plain-text get_page_text paging after the reconnect -- see log
+- [x] Review the extension code (background, content, popup) -- a2f7439
+- [x] Write 10 read-only evaluation questions for the tools -- ac75ddf
+- [x] Daniel: allow Claude in Safari on all websites (Safari and STP)
+- [x] Live-check content.js v13: forged labels, hidden pin/password, one click -- seen 2026-12-11
+- [x] Daniel: open the toolbar popup and send a screenshot -- seen 2026-12-11
 
 - [x] Act inside iframes: computer, find, javascript
 - [x] Fail fast on unknown javascript frameId — bff9b2c
