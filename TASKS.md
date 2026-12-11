@@ -1,6 +1,9 @@
 ## Tasks
 - [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
 - [ ] Check a real connection survives the 20s ping heartbeat
+- [ ] Window page text by the text field, not the JSON
+- [ ] Fix review findings 4-8 (tab race, timeout, Enter, set, caps)
+- [ ] Daniel: reopen the popup right after a command to explain Recent
 - [x] Review the extension code (background, content, popup) -- a2f7439
 - [x] Write 10 read-only evaluation questions for the tools -- ac75ddf
 - [x] Daniel: allow Claude in Safari on all websites (Safari and STP)
