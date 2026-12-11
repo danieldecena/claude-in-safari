@@ -6,13 +6,23 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { WebSocket, WebSocketServer } from "ws";
 import * as z from "zod/v4";
+import { appendFileSync, renameSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { TOKEN } from "./token.js";
 
 const PORT = Number(process.env.CIS_PORT ?? 18765);
 const BIND_RETRY_MS = Number(process.env.CIS_BIND_RETRY_MS ?? 3000);
 const TIMEOUT_MS = 15000;
 
-const log = (...a) => console.error(new Date().toISOString(), ...a);
+// Claude Code keeps only the first few lines of a bridge's stderr, so connection and heartbeat
+// events are also appended here (pid first: the hub and each relay write the same file).
+const LOG_FILE = process.env.CIS_LOG ?? `${homedir()}/Library/Logs/claude-in-safari-bridge.log`;
+try { if (statSync(LOG_FILE).size > 1e6) renameSync(LOG_FILE, `${LOG_FILE}.1`); } catch {}
+const log = (...a) => {
+  const line = [new Date().toISOString(), ...a];
+  console.error(...line);
+  try { appendFileSync(LOG_FILE, `${process.pid} ${line.join(" ")}\n`); } catch {}
+};
 const bootedAt = Date.now();
 
 
@@ -62,7 +72,7 @@ function bind() {
     }
   });
   wss.on("connection", (sock, req) => {
-    watch(sock);
+    watch(sock, req.headers.origin ?? "relay");
     req.url.startsWith("/relay") ? onRelay(sock) : onConnection(sock, req);
   });
 }
@@ -72,15 +82,15 @@ function bind() {
 // and misses the next two is terminated, which runs the normal close path. A peer that has
 // never answered is assumed not to support pings and is left alone, with one logged warning.
 const HEARTBEAT_MS = Number(process.env.CIS_HEARTBEAT_MS ?? 20000);
-function watch(sock) {
+function watch(sock, label) {
   let ponged = false, missed = 0, sent = 0;
-  sock.on("pong", () => { ponged = true; missed = 0; });
+  sock.on("pong", () => { if (!ponged) log("peer answers pings:", label); ponged = true; missed = 0; });
   const t = setInterval(() => {
     if (ponged && ++missed > 2) {
-      log("no pong for", missed - 1, "heartbeats; dropping socket");
+      log("no pong for", missed - 1, "heartbeats; dropping socket:", label);
       return sock.terminate();
     }
-    if (!ponged && sent === 5) log("peer has not answered 5 pings; heartbeat is inactive for it");
+    if (!ponged && sent === 5) log("peer has not answered 5 pings; heartbeat is inactive for it:", label);
     if (sock.readyState === WebSocket.OPEN) { sock.ping(); sent++; }
   }, HEARTBEAT_MS);
   sock.on("close", () => clearInterval(t));
@@ -94,7 +104,7 @@ function joinHub() {
   let joined = false;
   hub.on("open", () => {
     joined = true;
-    watch(hub);
+    watch(hub, "hub");
     log(`port ${PORT} is held by another session's bridge; relaying through it`);
   });
   hub.on("message", (data) => {

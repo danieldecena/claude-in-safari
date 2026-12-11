@@ -17,7 +17,7 @@ const children = new Set();
 after(() => { for (const p of children) { p.kill("SIGCONT"); p.kill(); } });
 
 function startBridge(port, env = {}) {
-  const p = spawn("node", ["server.js"], { cwd: new URL("../bridge/", import.meta.url), env: { ...process.env, CIS_PORT: String(port), ...env }, stdio: ["pipe", "pipe", "pipe"] });
+  const p = spawn("node", ["server.js"], { cwd: new URL("../bridge/", import.meta.url), env: { ...process.env, CIS_PORT: String(port), CIS_LOG: "/dev/null", ...env }, stdio: ["pipe", "pipe", "pipe"] });
   children.add(p);
   let buf = "", n = 0, err = "";
   const waiters = new Map();
@@ -326,5 +326,18 @@ test("long page text comes back in windows that chain by offset; tools carry rea
   assert.equal(hint.read_page, true);
   assert.equal(hint.javascript, false);
   assert.equal(tools.find((t) => t.name === "tab").annotations.destructiveHint, true);
+  ws.close(); b.stop();
+});
+test("the bridge appends connection and heartbeat events to its own log file", { timeout: 30000 }, async () => {
+  const { tmpdir } = await import("node:os");
+  const file = `${tmpdir()}/cis-bridge-log-${process.pid}.txt`;
+  const port = nextPort++, b = startBridge(port, { CIS_HEARTBEAT_MS: "200", CIS_LOG: file });
+  await b.ready; await new Promise((r) => setTimeout(r, 500));
+  const ws = await quietDial(port);
+  ws.on("ping", () => ws.pong());
+  const { readFileSync } = await import("node:fs");
+  const read = () => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
+  assert.ok(await until(() => /peer answers pings: safari-web-extension:\/\/00000000-test/.test(read())), `log was: ${read()}`);
+  assert.match(read(), /^\d+ \d{4}-\d\d-\d\dT[\d:.]+Z extension connected /m, "lines start with the pid and a timestamp");
   ws.close(); b.stop();
 });
