@@ -37,6 +37,9 @@ cd bridge && pnpm test    # protocol tests against a fake extension (~90s); uses
 Shipping: `zsh scripts/build-notarized.sh`, then `zsh scripts/install-app.sh` (never a bare
 `ditto`: it leaves two registered copies and every tab appears twice). Quit and reopen Safari
 and STP afterwards. After a token change, reinstall the app BEFORE `/mcp reconnect`.
+After a reinstall Safari also withdraws the extension's website access: page tools fail with
+"This extension does not have access to this tab" until Settings > Extensions > Claude in Safari
+> Edit Websites > Other Websites is set to Allow again (do it in STP too).
 The Debug build above needs Apple Development signing (ad-hoc does not work) and is not installed.
 
 ## Adding or changing a tool
