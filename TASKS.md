@@ -1,4 +1,9 @@
 ## Tasks
+- [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
+- [ ] Check a real connection survives the 20s ping heartbeat
+
+## Completed
+### 2026-12-11 — cleared from Active
 - [x] Fix iCloud Mail tab refusing scripts — root cause was restored-but-never-shown tabs having no main frame; `inPage` now wakes them
 - [x] Keep the `debug_tab` probe in background.js (not an MCP tool; it found the unloaded-tab bug)
 - [x] Safari speed T1: bench page tools, record baseline
@@ -7,14 +12,11 @@
 - [x] Safari speed T4: async javascript (parked promise + poll); live-checked in Safari 27.2 2026-10-13
 - [x] Safari speed T5: batch tool in the bridge -- b240952
 - [x] Safari speed T6: recipes + skill upload copies (docs written, skills uploaded 2026-10-13)
-- [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
 - [x] Redraw the blurry toolbar icon (scripts/make-toolbar-icons.py); confirmed in Safari 2026-10-13
 - [x] Toolbar popup dashboard (sessions, uptime, recent commands, versions); screenshot check pending
-- [ ] [you] Reinstall the app, then restart the bridge (new token)
-- [ ] Check a real connection survives the 20s ping heartbeat
+- [x] [you] Reinstall the app, then restart the bridge (new token)
 - [x] Confirm the built appex bundles token-js (Xcode wiring) — 1830c7e
 
-## Completed
 - [x] Act inside iframes: computer, find, javascript
 - [x] Fail fast on unknown javascript frameId — bff9b2c
 - [x] Mask password field values in read_page and find

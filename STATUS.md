@@ -13,19 +13,22 @@
 - Restored-but-unloaded tabs are scriptable again (2026-10-13, STP 27.0): `javascript` on an untouched restored iCloud Mail tab returned in ~2 s, the previously active tab stayed active, and later calls took ~60 ms.
 - One extension copy per browser after the 15:52 restart (2026-10-13): `pluginkit` lists only the `~/Applications` appex, `tabs_context` returns exactly two contexts (`Version/27.2`, `Version/27.0`), both report content.js v10, and `batch` with `find` + `wait` + an `await` readback runs in one call in each browser.
 
+- Bridge tool hints and windowed output, live 2026-12-11: `get_page_text` and `read_console` take `offset` / `maxChars` (min 1000); `get_page_text` windows chain by offset, work inside `batch`, and an offset past the end says so. Bridge tests 16/16.
+
 ## Known broken
 - (nothing open)
 
 ## Next Up
-- Daniel: `/mcp reconnect claude-in-safari` in the terminal Claude session (the one started in this repo; the Xcode session has no such server). Until then the holder bridge is the pre-15:17 server.js: no `batch` fixes, no new `javascript` description, and the popup falls back to "connected Ns ago" instead of the session count and bridge uptime.
-- Daniel: open the toolbar popup after that reconnect and send a screenshot; expected "Safari 27.2 · 1 Claude session · bridge up Nm", a Recent list, and "Claude in Safari 0.1.0 · content.js v10" at the bottom.
-- Deferred (no Workday job in the queue on 2026-10-13): the T6 acceptance fill. On the next Workday application, fill the Application Questions page with the `batch` recipe from the terminal Claude session and record the call count here; target 1-2 calls after the initial `find`. The batch flow itself is verified end to end on example.com (click, wait, sync and async readback in one call).
-- (nothing blocking; see the deferred Workday count above)
+- Check the 20s ping heartbeat against the live extension: let a bridge run a few minutes with Safari connected and read its stderr (`dropping socket` for a live extension means Safari does not answer ping frames; `has not answered 5 pings` means it never did). The bridge is a Claude Code child process, so its stderr is in Claude Code's MCP log, not the terminal.
+- Daniel: open the toolbar popup and send a screenshot; expected "Safari 27.3 · 1 Claude session · bridge up Nm", a Recent list, and "Claude in Safari 0.1.0 · content.js v10" at the bottom.
+- Deferred (no Workday job in the queue): the T6 acceptance fill. On the next Workday application, fill the Application Questions page with the `batch` recipe and record the call count here; target 1-2 calls after the initial `find`.
+- Backlog: `TASKS.md`.
 
 ## Decision log
 ### 2026-12-11
 - Decided: MCP review pass, bridge only (no app rebuild). Every tool now carries a title and read-only/acting hints (`readOnlyHint`, `destructiveHint`), so a client can tell looking from clicking, running code or closing tabs. `get_page_text` and `read_console` return 40000-character windows with `offset` / `maxChars`; a reply that fits is unchanged, a longer one ends with `[chars A-B of N; call again with offset=B for more]`. Bridge tests 16/16 (new test chains a 100k page by offset and reads the hints from `tools/list`).
 - Live 2026-12-11: after `/mcp reconnect`, `get_page_text` on an open Upwork help tab with `maxChars` 1000 returned `[chars 0-1000 of 1903; call again with offset=1000 for more]`, then `offset` 1000 returned the rest ending `; end]`. Both browsers (27.0, 27.3) reconnected. A windowed reply is a slice of the JSON text, so only an unwindowed one parses as JSON.
+- Live 2026-12-11 (after the second reconnect): an offset past the end now answers `[offset 5000 is past the end; 1903 chars in all]` (was `5000-1903 of 1903`). Both browsers authenticated against the bridge with the token it read from `extension/token.js`, so the reinstall-then-restart order from 2026-10-27 is done.
 - Noted, not changed: two concurrent batches on one tab can unpin each other's cached socket (costs one extra lookup, never a wrong result).
 
 ### 2026-10-27
