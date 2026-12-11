@@ -262,6 +262,7 @@ if (process.argv.includes("--spike")) {
   const page = { offset: z.number().int().min(0).optional().describe("Start at this character; use the offset a truncated reply names"), maxChars: z.number().int().min(1000).max(200000).optional().describe("Characters to return, default 40000") };
   const windowed = (s, { offset = 0, maxChars = 40000 }) => {
     if (offset === 0 && s.length <= maxChars) return s;
+    if (offset >= s.length) return `[offset ${offset} is past the end; ${s.length} chars in all]`;
     const end = Math.min(offset + maxChars, s.length);
     return `${s.slice(offset, end)}\n[chars ${offset}-${end} of ${s.length}${end < s.length ? `; call again with offset=${end} for more` : "; end"}]`;
   };

@@ -30,14 +30,19 @@ sh scripts/make-token.sh   # once per checkout; the built extension carries this
 xcodebuild -project "Claude in Safari/Claude in Safari.xcodeproj" \
   -scheme "Claude in Safari" -configuration Debug \
   -derivedDataPath DerivedData build
-rm -rf "$HOME/Applications/Claude in Safari.app"   # ditto merges into an existing bundle, breaking the signature
-ditto "DerivedData/Build/Products/Debug/Claude in Safari.app" \
-  "$HOME/Applications/Claude in Safari.app"
 cd bridge && pnpm spike   # connectivity check, no MCP
-cd bridge && pnpm test    # protocol tests against a fake extension (~30s); uses CIS_PORT, not 18765
+cd bridge && pnpm test    # protocol tests against a fake extension (~90s); uses CIS_PORT, not 18765
 ```
 
-Signing: Apple Development cert (free personal team); ad-hoc signing does not work.
+Shipping: `zsh scripts/build-notarized.sh`, then `zsh scripts/install-app.sh` (never a bare
+`ditto`: it leaves two registered copies and every tab appears twice). Quit and reopen Safari
+and STP afterwards. After a token change, reinstall the app BEFORE `/mcp reconnect`.
+The Debug build above needs Apple Development signing (ad-hoc does not work) and is not installed.
+
+## Adding or changing a tool
+
+Register it with a `title` and `annotations: READ` or `ACT` (see `bridge/server.js`), and run
+any text that can be long through `windowed()`. Runtime checks: `.claude/skills/verify/SKILL.md`.
 
 ## Testing changes end to end
 

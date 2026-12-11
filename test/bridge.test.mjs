@@ -314,6 +314,8 @@ test("long page text comes back in windows that chain by offset; tools carry rea
   assert.match(first.text, new RegExp(`\\[chars 0-40000 of ${total}; call again with offset=40000 for more\\]$`));
   const last = await b.call("get_page_text", { tabId: 7, offset: 80000 });
   assert.match(last.text, new RegExp(`\\[chars 80000-${total} of ${total}; end\\]$`));
+  const past = await b.call("get_page_text", { tabId: 7, offset: total + 500 });
+  assert.equal(past.text, `[offset ${total + 500} is past the end; ${total} chars in all]`);
   const tools = (await new Promise((res) => {
     let buf = "";
     const on = (d) => { buf += d; const l = buf.split("\n").find((x) => x.includes('"id":999')); if (l) { b.p.stdout.off("data", on); res(JSON.parse(l).result.tools); } };
