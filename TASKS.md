@@ -1,7 +1,7 @@
 ## Tasks
 - [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
 - [ ] Check a real connection survives the 20s ping heartbeat
-- [ ] Review the extension code (background, content, popup)
+- [x] Review the extension code (background, content, popup) -- findings in STATUS 2026-12-11
 - [ ] Write 10 read-only evaluation questions for the tools
 - [ ] Daniel: open the toolbar popup and send a screenshot
 
