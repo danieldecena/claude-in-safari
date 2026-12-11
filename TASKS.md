@@ -4,6 +4,8 @@
 - [x] Window page text by the text field, not the JSON -- see log
 - [x] Fix review findings 4-8 (tab race, timeout, Enter, set, caps) -- 2b67c50
 - [ ] Daniel: reopen the popup right after a command to explain Recent
+- [ ] Daniel: run /mcp reconnect claude-in-safari to load the page-text change
+- [ ] Live-check plain-text get_page_text paging after the reconnect
 - [x] Review the extension code (background, content, popup) -- a2f7439
 - [x] Write 10 read-only evaluation questions for the tools -- ac75ddf
 - [x] Daniel: allow Claude in Safari on all websites (Safari and STP)
