@@ -5,8 +5,8 @@
 // (their refs reset, so re-run read_page after an update). No top-level bindings here:
 // executeScript re-runs this file in the same isolated world, and a top-level const
 // would throw a redeclaration SyntaxError on every call after the first.
-if ((window.__cis?.version ?? 0) < 13) {
-  const CIS_VERSION = 13;
+if ((window.__cis?.version ?? 0) < 14) {
+  const CIS_VERSION = 14;
 
   // Console capture (manifest injects this file at document_start so early logs are seen).
   // console.* runs in the page world, so a hook is injected there and relayed via postMessage;
@@ -149,7 +149,8 @@ if ((window.__cis?.version ?? 0) < 13) {
   };
 
   const getPageText = () => {
-    const root = document.querySelector("article") ?? document.querySelector("main") ?? document.body;
+    // One article is the page; several (a feed, a listing) are not, so fall back to main or body.
+    const root = (document.querySelectorAll("article").length === 1 ? document.querySelector("article") : null) ?? document.querySelector("main") ?? document.body;
     return { title: document.title, url: location.href, text: root.innerText };
   };
 
@@ -168,6 +169,7 @@ if ((window.__cis?.version ?? 0) < 13) {
 
   const click = ({ ref }) => {
     const el = deref(ref);
+    if (el.disabled) throw new Error(`${ref} is disabled; a click would do nothing`);
     el.scrollIntoView({ block: "center", inline: "center" });
     const o = mouseOpts(el);
     el.dispatchEvent(new PointerEvent("pointerdown", o));
@@ -207,7 +209,7 @@ if ((window.__cis?.version ?? 0) < 13) {
     const proceed = el.dispatchEvent(new KeyboardEvent("keydown", o));
     el.dispatchEvent(new KeyboardEvent("keyup", o));
     // Synthetic events trigger no browser default action, so Enter submits the enclosing form by hand.
-    if (proceed && key === "Enter") el.closest?.("form")?.requestSubmit?.();
+    if (proceed && key === "Enter" && el.tagName !== "TEXTAREA" && !el.isContentEditable) el.closest?.("form")?.requestSubmit?.();
     return { key, target: el === document.body ? "body" : describe(el, roleOf(el) ?? "element"), url: location.href };
   };
 
@@ -286,7 +288,9 @@ if ((window.__cis?.version ?? 0) < 13) {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     } else if (el.type === "checkbox" || el.type === "radio") {
       if (typeof value !== "boolean") throw new Error(`${ref} is a ${el.type}; value must be true or false`);
+      if (el.disabled) throw new Error(`${ref} is disabled and cannot be set`);
       if (el.checked !== value) el.click();
+      if (el.checked !== value) throw new Error(`${ref} is still ${el.checked ? "checked" : "unchecked"} after the click (the page reverted it, or it is a radio that cannot be unchecked)`);
     } else {
       return type({ ref, text: String(value) });
     }
@@ -304,6 +308,7 @@ if ((window.__cis?.version ?? 0) < 13) {
     const rows = performance.getEntriesByType("resource").map((e) =>
       `${e.initiatorType} ${e.responseStatus || "?"} ${Math.round(e.duration)}ms ${e.transferSize ?? "?"}B ${e.name}`);
     if (clear) performance.clearResourceTimings();
+    if (rows.length >= 250) rows.push("(timing buffer is full at 250 entries; later requests are not recorded until you call with clear)");
     return rows;
   };
 

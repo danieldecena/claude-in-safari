@@ -67,6 +67,16 @@ function connect() {
 // A tab that is still loading (right after navigate) returns nothing from executeScript, so
 // retry for a few seconds before giving up. Errors the page's own code raised are not retried.
 const ACTING = new Set(["computer", "javascript", "history"]);
+// A frame that never settles would otherwise hold the whole call until the bridge gives up; the
+// 5s retry budget is only checked between attempts. javascript may legitimately run for a while.
+const exec = (method, frameId, tabId, opts) => Promise.race([
+  chrome.tabs.executeScript(tabId, opts),
+  new Promise((_, rej) => setTimeout(() => rej(new Error("executeScript did not settle")), method === "javascript" ? 18000 : frameId ? 3000 : 6000)),
+]);
+// Tab activation is shared state: two calls that each "put the previous tab back" would restore
+// each other's tab. One at a time.
+let activation = Promise.resolve();
+const exclusive = (fn) => { const run = activation.then(fn, fn); activation = run.catch(() => {}); return run; };
 async function inPage(tabId, method, params, frameId, { retryMs = 5000 } = {}) {
   const code = `window.__cis.run(${JSON.stringify(method)}, ${JSON.stringify(params)})`;
   const deadline = Date.now() + retryMs;
@@ -75,14 +85,14 @@ async function inPage(tabId, method, params, frameId, { retryMs = 5000 } = {}) {
   for (;;) {
     try {
       const at = frameId ? { frameId } : {};
-      await chrome.tabs.executeScript(tabId, { file: "content.js", ...at });
+      await exec(method, frameId, tabId, { file: "content.js", ...at });
       // An acting call is sent once the page answers a probe, never re-sent: a click that
       // navigated the page also returns nothing, and a retry would click again on the new page.
-      const ready = !ACTING.has(method) || (await chrome.tabs.executeScript(tabId, { code: "window.__cis && window.__cis.version", ...at }))[0];
+      const ready = !ACTING.has(method) || (await exec(method, frameId, tabId, { code: "window.__cis && window.__cis.version", ...at }))[0];
       if (ready) {
         let r;
         try {
-          [r] = await chrome.tabs.executeScript(tabId, { code, ...at });
+          [r] = await exec(method, frameId, tabId, { code, ...at });
         } catch (e) {
           if (!ACTING.has(method)) throw e;
           throw Object.assign(new Error(`${method} was sent but the page did not reply (${String(e?.message ?? e)}); it may have run, so check the page before repeating it`), { fromPage: true });
@@ -110,7 +120,8 @@ async function inPage(tabId, method, params, frameId, { retryMs = 5000 } = {}) {
 // and status "complete", but it has no main frame, executeScript returns nothing, and
 // tabs.reload does not load it (STP 27.0, 2026-10-13). Showing it for a moment makes Safari
 // load it, and the load carries on after the previous tab is put back.
-async function wakeIfUnloaded(tabId) {
+const wakeIfUnloaded = (tabId) => exclusive(() => wake(tabId));
+async function wake(tabId) {
   if ((await allFrames(tabId)).length) return false;
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab || tab.active) return false;
@@ -204,7 +215,7 @@ async function handle(method, params) {
       }
       return { tabId: t.id, windowId: t.windowId };
     }
-    case "screenshot": {
+    case "screenshot": return exclusive(async () => {
       // captureVisibleTab only sees the active tab, so background tabs get activated
       // briefly (with a beat to render) and the previous active tab is put back after.
       const tab = await chrome.tabs.get(params.tabId);
@@ -218,7 +229,7 @@ async function handle(method, params) {
       } finally {
         if (prev && prev.id !== params.tabId) await chrome.tabs.update(prev.id, { active: true }).catch(() => {});
       }
-    }
+    });
     case "tab": {
       const { tabId, action } = params;
       if (action === "close") await chrome.tabs.remove(tabId);
