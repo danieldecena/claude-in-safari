@@ -66,6 +66,7 @@ function connect() {
 // content.js guards against running twice.
 // A tab that is still loading (right after navigate) returns nothing from executeScript, so
 // retry for a few seconds before giving up. Errors the page's own code raised are not retried.
+const ACTING = new Set(["computer", "javascript", "history"]);
 async function inPage(tabId, method, params, frameId, { retryMs = 5000 } = {}) {
   const code = `window.__cis.run(${JSON.stringify(method)}, ${JSON.stringify(params)})`;
   const deadline = Date.now() + retryMs;
@@ -75,9 +76,21 @@ async function inPage(tabId, method, params, frameId, { retryMs = 5000 } = {}) {
     try {
       const at = frameId ? { frameId } : {};
       await chrome.tabs.executeScript(tabId, { file: "content.js", ...at });
-      const [r] = await chrome.tabs.executeScript(tabId, { code, ...at });
-      if (r?.error) throw Object.assign(new Error(r.error), { fromPage: true });
-      if (r) return r.result;
+      // An acting call is sent once the page answers a probe, never re-sent: a click that
+      // navigated the page also returns nothing, and a retry would click again on the new page.
+      const ready = !ACTING.has(method) || (await chrome.tabs.executeScript(tabId, { code: "window.__cis && window.__cis.version", ...at }))[0];
+      if (ready) {
+        let r;
+        try {
+          [r] = await chrome.tabs.executeScript(tabId, { code, ...at });
+        } catch (e) {
+          if (!ACTING.has(method)) throw e;
+          throw Object.assign(new Error(`${method} was sent but the page did not reply (${String(e?.message ?? e)}); it may have run, so check the page before repeating it`), { fromPage: true });
+        }
+        if (r?.error) throw Object.assign(new Error(r.error), { fromPage: true });
+        if (r) return r.result;
+        if (ACTING.has(method)) throw Object.assign(new Error(`${method} was sent but the page returned no reply (it may have navigated); check the page before repeating it`), { fromPage: true });
+      }
       last = "no result";
     } catch (e) {
       if (e.fromPage) throw e;
@@ -221,7 +234,7 @@ async function handle(method, params) {
       const top = await inPage(params.tabId, "find", params);
       const per = await Promise.all((await subframes(params.tabId)).map((f) =>
         inPage(params.tabId, "find", params, f.frameId, { retryMs: 0 })
-          .then((r) => r.map((l) => l.replace(/\[(ref_\d+)\]/, `[f${f.frameId}:$1]`)), () => [])));
+          .then((r) => r.map((l) => l.replace(/\[(ref_\d+)\]/g, `[f${f.frameId}:$1]`)), () => [])));
       return [...top, ...per.flat()].slice(0, 20);
     }
     case "computer": {

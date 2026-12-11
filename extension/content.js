@@ -5,8 +5,8 @@
 // (their refs reset, so re-run read_page after an update). No top-level bindings here:
 // executeScript re-runs this file in the same isolated world, and a top-level const
 // would throw a redeclaration SyntaxError on every call after the first.
-if ((window.__cis?.version ?? 0) < 12) {
-  const CIS_VERSION = 12;
+if ((window.__cis?.version ?? 0) < 13) {
+  const CIS_VERSION = 13;
 
   // Console capture (manifest injects this file at document_start so early logs are seen).
   // console.* runs in the page world, so a hook is injected there and relayed via postMessage;
@@ -87,22 +87,28 @@ if ((window.__cis?.version ?? 0) < 12) {
 
   // Card, code and password fields are recognised by their autocomplete hint, name or id, since many
   // checkout forms set only a name. Their values are reported as a length, never the text.
-  const SECRET_HINT = /(^|[^a-z])(otp|cvv|cvc|csc)([^a-z]|$)|cc-(number|csc|exp)|card[-_ ]?(number|num|no)|one-time|verification[-_ ]?code|passcode|current-password|new-password/i;
+  // A show-password toggle flips type to text, so the words themselves count too.
+  const SECRET_HINT = /(^|[^a-z])(otp|cvv|cvc|csc|pin|ssn|iban|pwd)([^a-z]|$)|cc-(number|csc|exp)|ccnum|card[-_ ]?(number|num|no)|one-time|verification[-_ ]?code|pass(word|wd|code)|current-password|new-password|routing[-_ ]?(number|no)|account[-_ ]?(number|no)|social[-_ ]?security/i;
+
+  // Everything the page controls is printed through these, so a label or value cannot add lines,
+  // fake a [ref_N], or close the quote around itself. Matching in find still uses the raw text.
+  const clean = (s, n = 100) => String(s).replace(/\s+/g, " ").trim().replace(/"/g, "'").replace(/\[/g, "(").replace(/\]/g, ")").slice(0, n);
+  const cleanUrl = (s) => String(s).replace(/["\[\]\s]/g, encodeURIComponent).slice(0, 300);
 
   const describe = (el, role) => {
     let line = role;
-    const name = nameOf(el);
+    const name = clean(nameOf(el));
     if (name) line += ` "${name}"`;
     line += ` [${refFor(el)}]`;
-    if (el.href) line += ` href="${el.href}"`;
+    if (el.href) line += ` href="${cleanUrl(el.href)}"`;
     if (el.type && el.tagName === "INPUT") line += ` type="${el.type}"`;
     const ac = el.getAttribute("autocomplete");
-    if (ac) line += ` autocomplete="${ac}"`;
+    if (ac) line += ` autocomplete="${clean(ac, 60)}"`;
     const rules = el.getAttribute("passwordrules");
-    if (rules) line += ` passwordrules="${rules}"`;
-    const secret = el.type === "password" || SECRET_HINT.test(`${ac} ${el.name} ${el.id}`);
+    if (rules) line += ` passwordrules="${clean(rules, 120)}"`;
+    const secret = el.type === "password" || SECRET_HINT.test(`${ac} ${el.name} ${el.id} ${el.getAttribute("aria-label")} ${el.placeholder}`);
     if (secret && el.value) line += ` value="(${el.value.length} chars, hidden)"`;
-    else if ("value" in el && el.value && el.tagName !== "BUTTON" && !/^(button|submit|reset)$/.test(el.type)) line += ` value="${String(el.value).slice(0, 60)}"`;
+    else if ("value" in el && el.value && el.tagName !== "BUTTON" && !/^(button|submit|reset)$/.test(el.type)) line += ` value="${clean(el.value, 60)}"`;
     return line;
   };
 
