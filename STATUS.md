@@ -25,7 +25,7 @@
 ## Decision log
 ### 2026-12-11
 - Decided: MCP review pass, bridge only (no app rebuild). Every tool now carries a title and read-only/acting hints (`readOnlyHint`, `destructiveHint`), so a client can tell looking from clicking, running code or closing tabs. `get_page_text` and `read_console` return 40000-character windows with `offset` / `maxChars`; a reply that fits is unchanged, a longer one ends with `[chars A-B of N; call again with offset=B for more]`. Bridge tests 16/16 (new test chains a 100k page by offset and reads the hints from `tools/list`).
-- Open: not yet seen live. After `/mcp reconnect claude-in-safari`, run `get_page_text` on a long article and follow the offset. The reconnect re-reads `extension/token.js`, so reinstall the app first if it predates the token move (see 2026-10-27).
+- Live 2026-12-11: after `/mcp reconnect`, `get_page_text` on an open Upwork help tab with `maxChars` 1000 returned `[chars 0-1000 of 1903; call again with offset=1000 for more]`, then `offset` 1000 returned the rest ending `; end]`. Both browsers (27.0, 27.3) reconnected. A windowed reply is a slice of the JSON text, so only an unwindowed one parses as JSON.
 - Noted, not changed: two concurrent batches on one tab can unpin each other's cached socket (costs one extra lookup, never a wrong result).
 
 ### 2026-10-27
