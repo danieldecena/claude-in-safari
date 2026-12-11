@@ -2,7 +2,9 @@
 - [ ] Record the Workday batch-fill call count on the next Workday application (deferred 2026-10-13, no job in queue)
 - [ ] Check a real connection survives the 20s ping heartbeat
 - [x] Review the extension code (background, content, popup) -- a2f7439
-- [ ] Write 10 read-only evaluation questions for the tools
+- [x] Write 10 read-only evaluation questions for the tools -- test/evaluation.xml
+- [ ] Daniel: allow Claude in Safari on all websites (Safari and STP)
+- [ ] Live-check content.js v13: forged labels, hidden pin/password, one click
 - [ ] Daniel: open the toolbar popup and send a screenshot
 
 ## Completed

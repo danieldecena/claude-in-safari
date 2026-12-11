@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Open https://example.com in a new tab and follow the one link on the page to the page it points to. On that destination page, under "Further Reading", the entry "Special-Use Domain Names" carries an RFC number in parentheses. What is that RFC number? Answer with digits only.</question>
+    <answer>6761</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://www.iana.org/help/example-domains and follow its "IANA-managed Reserved Domains" link. In the "Test IDN top-level domains" table on that page, what is the value in the "Domain (A-label)" column for the row whose Language is Japanese?</question>
+    <answer>xn--zckzah</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>On https://www.iana.org/domains/reserved, the sidebar navigation landmark titled "Domain Names" lists related pages in order. What is the visible label of the item that comes immediately after ".ARPA Registry" in that sidebar (not in the page footer, which words some labels differently)?</question>
+    <answer>IDN Practices Repository</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The sidebar navigation on https://www.iana.org/domains/reserved links to pages named ".INT Registry", ".ARPA Registry", "IDN Practices Repository" and "Label Generation Rulesets". Load each of those four pages (reusing one tab) and read each page's document title (the browser tab title). Which of the four document titles is the longest in characters? Answer with that exact title.</question>
+    <answer>Intergovernmental Treaty (.INT) Domains</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://wpt.live/html/semantics/embedded-content/the-iframe-element/iframe-initially-empty-is-updated-ref.html. The top-level page has no visible text of its own, but it embeds one iframe. What exact text does the iframe's document show? Include the punctuation.</question>
+    <answer>Hello world!</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://wpt.live/html/semantics/embedded-content/the-iframe-element/iframe-modify-scrolling-attr-to-yes-ref.html, which embeds one iframe. What is the file name (last path segment of the URL, including the extension) of the document loaded inside that iframe?</question>
+    <answer>iframe-which-content-height-equals-400px.html</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The RFC Editor's HTML rendering of RFC 9110 (https://www.rfc-editor.org/rfc/rfc9110.html) is several hundred thousand characters long and ends with an "Authors' Addresses" section listing three editors. What is the email address of the last editor listed there?</question>
+    <answer>julian.reschke@greenbytes.de</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://httpbin.org/ and let it finish loading, then inspect the network requests the tab made. Exactly one of the loaded resources was requested by a fetch (initiator "fetch") rather than as a script, stylesheet or icon. What is the file name of that resource, without the host or a leading slash?</question>
+    <answer>spec.json</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://wpt.live/html/webappapis/scripting/processing-model-2/runtime-error.html and read the tab's console after it loads. It holds one uncaught ReferenceError saying a variable cannot be found. What is the name of that variable?</question>
+    <answer>undefined_variable</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Open https://httpbin.org/forms/post and inspect the form's controls. What is the value attribute (not the visible label) of the checkbox labeled "Extra Cheese"?</question>
+    <answer>cheese</answer>
+  </qa_pair>
+</evaluation>
