@@ -3,8 +3,8 @@
 - [ ] Check a real connection survives the 20s ping heartbeat
 - [x] Review the extension code (background, content, popup) -- a2f7439
 - [x] Write 10 read-only evaluation questions for the tools -- ac75ddf
-- [ ] Daniel: allow Claude in Safari on all websites (Safari and STP)
-- [ ] Live-check content.js v13: forged labels, hidden pin/password, one click
+- [x] Daniel: allow Claude in Safari on all websites (Safari and STP)
+- [x] Live-check content.js v13: forged labels, hidden pin/password, one click -- seen 2026-12-11
 - [ ] Daniel: open the toolbar popup and send a screenshot
 
 ## Completed
